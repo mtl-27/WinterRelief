@@ -1,5 +1,6 @@
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Box, Check, Heart, Leaf, MapPin, Menu, Package, Snowflake, Truck, Users, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import DashboardApp from './components/DashboardApp.jsx'
 import './App.css'
 
 const steps = [
@@ -14,7 +15,16 @@ function Brand() {
 
 function App() {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [route, setRoute] = useState(window.location.hash.replace(/^#\/?/, '') || 'home')
   const closeMenu = () => setMenuOpen(false)
+
+  useEffect(() => {
+    const handleRoute = () => setRoute(window.location.hash.replace(/^#\/?/, '') || 'home')
+    window.addEventListener('hashchange', handleRoute)
+    return () => window.removeEventListener('hashchange', handleRoute)
+  }, [])
+
+  if (route !== 'home') return <DashboardApp route={route} />
 
   return (
     <>
@@ -24,7 +34,7 @@ function App() {
           <button className="menu-toggle" aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X /> : <Menu />}</button>
           <nav className={menuOpen ? 'main-nav open' : 'main-nav'} aria-label="Main navigation">
             <a href="#home" onClick={closeMenu}>Home</a><a href="#how-it-works" onClick={closeMenu}>How it works</a><a href="#about" onClick={closeMenu}>About</a>
-            <a className="login-link" href="#get-involved" onClick={closeMenu}>Log in</a><a className="button button-small" href="#get-involved" onClick={closeMenu}>Get started <ArrowUpRight size={15} /></a>
+            <a className="login-link" href="#/roles" onClick={closeMenu}>Log in</a><a className="button button-small" href="#/roles" onClick={closeMenu}>Get started <ArrowUpRight size={15} /></a>
           </nav>
         </div>
       </header>
@@ -35,7 +45,7 @@ function App() {
             <div className="eyebrow"><span className="eyebrow-line" /> A little warmth goes a long way</div>
             <h1>When winter comes,<br /><em>we come together.</em></h1>
             <p className="hero-intro">WinterRelief brings donation centres and local volunteers together to get warm essentials to the people who need them most.</p>
-            <div className="hero-actions"><a className="button" href="#donation-centres">Donate supplies <ArrowRight size={17} /></a><a className="button button-outline" href="#volunteers">Become a volunteer <ArrowRight size={17} /></a></div>
+            <div className="hero-actions"><a className="button" href="#/centre">Donate supplies <ArrowRight size={17} /></a><a className="button button-outline" href="#/volunteer">Become a volunteer <ArrowRight size={17} /></a></div>
             <div className="hero-note"><span className="avatar-stack"><i>J</i><i>M</i><i>A</i></span><span>Neighbors helping neighbors, one delivery at a time.</span></div>
           </div>
           <div className="hero-art" aria-label="Illustration of winter supplies ready for delivery" role="img">
@@ -59,8 +69,8 @@ function App() {
 
         <section className="roles-section" id="get-involved"><div className="roles-inner section-shell"><div className="section-heading roles-heading"><div><div className="eyebrow"><span className="eyebrow-line" /> Find your way to help</div><h2>There’s a place for<br /><em>everyone here.</em></h2></div><p>Whether you have supplies to share or time to give, small acts of care can make the cold feel a little less heavy.</p></div>
           <div className="role-grid">
-            <article className="role-card centre-card" id="donation-centres"><div className="role-icon"><Box size={22} /></div><span className="role-kicker">For donation centres</span><h3>Make every<br />donation go further.</h3><p>Create and manage bundles of winter essentials. Make it easy for a nearby volunteer to carry your generosity the last mile.</p><a href="#contact" className="text-link">Explore centre tools <ArrowRight size={16} /></a><div className="role-art centre-art"><span className="mini-box"><Package size={28} /></span><span className="mini-check"><Check size={15} /></span></div></article>
-            <article className="role-card volunteer-card" id="volunteers"><div className="role-icon"><Truck size={22} /></div><span className="role-kicker">For volunteers</span><h3>Be the reason<br />someone feels warmer.</h3><p>Browse nearby bundles, claim a delivery and help winter supplies find their way to a neighbor in need.</p><a href="#contact" className="text-link">Explore volunteering <ArrowRight size={16} /></a><div className="role-art volunteer-art"><span className="route-line"/><span className="route-pin pin-one"><MapPin size={17} /></span><span className="route-pin pin-two"><Heart size={15} /></span></div></article>
+            <article className="role-card centre-card" id="donation-centres"><div className="role-icon"><Box size={22} /></div><span className="role-kicker">For donation centres</span><h3>Make every<br />donation go further.</h3><p>Create and manage bundles of winter essentials. Make it easy for a nearby volunteer to carry your generosity the last mile.</p><a href="#/centre" className="text-link">Explore centre tools <ArrowRight size={16} /></a><div className="role-art centre-art"><span className="mini-box"><Package size={28} /></span><span className="mini-check"><Check size={15} /></span></div></article>
+            <article className="role-card volunteer-card" id="volunteers"><div className="role-icon"><Truck size={22} /></div><span className="role-kicker">For volunteers</span><h3>Be the reason<br />someone feels warmer.</h3><p>Browse nearby bundles, claim a delivery and help winter supplies find their way to a neighbor in need.</p><a href="#/volunteer" className="text-link">Explore volunteering <ArrowRight size={16} /></a><div className="role-art volunteer-art"><span className="route-line"/><span className="route-pin pin-one"><MapPin size={17} /></span><span className="route-pin pin-two"><Heart size={15} /></span></div></article>
           </div>
         </div></section>
 

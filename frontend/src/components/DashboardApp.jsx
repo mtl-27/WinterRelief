@@ -1,0 +1,116 @@
+import { useMemo, useState } from 'react'
+import { ArrowLeft, ArrowRight, Box, Check, ChevronDown, ChevronRight, CircleHelp, ClipboardList, Clock3, Heart, Home, MapPin, Menu, Package, Plus, Search, Snowflake, Truck, X } from 'lucide-react'
+import { categories, createBundle, getBundles, updateBundle } from '../data/bundles.js'
+import './dashboard.css'
+
+const VOLUNTEER_NAME = 'Jordan Lee'
+const statusLabel = (status) => status.replace('_', ' ')
+
+function DashboardBrand() {
+  return <a className="db-brand" href="#/"><span><Snowflake size={20} /></span>Winter<span>Relief</span></a>
+}
+
+function DemoNotice() {
+  return <div className="demo-notice"><CircleHelp size={15} /><span><b>Frontend demo</b> · Data is saved in this browser only. No real AWS authentication or delivery service is connected.</span></div>
+}
+
+function RoleSelection() {
+  return <div className="role-page"><header className="db-topbar"><DashboardBrand /><a href="#/" className="db-home-link"><ArrowLeft size={16} /> Back to homepage</a></header><main className="role-main"><div className="eyebrow"><span className="eyebrow-line" /> Your community starts here</div><h1>How would you like<br /><em>to help this winter?</em></h1><p className="role-intro">Choose the space that fits the way you want to show up. You can switch roles any time.</p><div className="role-choice-grid"><a href="#/centre" className="role-choice"><span className="choice-icon"><Box size={24} /></span><span className="choice-kicker">I have supplies to share</span><strong>Donation Centre</strong><small>Create winter supply bundles and keep track as volunteers pick them up.</small><span className="choice-link">Open centre dashboard <ArrowRight size={16} /></span></a><a href="#/volunteer" className="role-choice volunteer-choice"><span className="choice-icon"><Heart size={24} /></span><span className="choice-kicker">I have time to give</span><strong>Volunteer</strong><small>Find a nearby bundle, claim a delivery and help get warmth where it’s needed.</small><span className="choice-link">Open volunteer dashboard <ArrowRight size={16} /></span></a></div><DemoNotice /></main></div>
+  }
+
+function StatTile({ icon: Icon, label, value, tone }) {
+  return <div className="dash-stat"><span className={`dash-stat-icon ${tone}`}><Icon size={18} /></span><span className="dash-stat-label">{label}</span><strong>{value}</strong></div>
+}
+
+function StatusPill({ status }) {
+  return <span className={`status-pill status-${status.toLowerCase()}`}><i />{statusLabel(status)}</span>
+}
+
+function BundleDetails({ bundle }) {
+  return <div className="bundle-details"><div><b>Pickup address</b><span>{bundle.address}</span></div><div><b>Additional instructions</b><span>{bundle.instructions || 'No additional instructions.'}</span></div><div><b>Delivery volunteer</b><span>{bundle.volunteer || 'Awaiting a volunteer'}</span></div></div>
+}
+
+function BundleTable({ bundles, onView }) {
+  if (!bundles.length) return <div className="empty-state"><span><Package size={24} /></span><b>No bundles here yet</b><small>Once a donation bundle is added, it will appear here.</small></div>
+  return <div className="bundle-table-wrap"><table className="bundle-table"><thead><tr><th>Bundle</th><th>Category & quantity</th><th>Collection centre</th><th>Status</th><th /></tr></thead><tbody>{bundles.map((bundle) => <tr key={bundle.id}><td><b>{bundle.title}</b><small>{bundle.id}</small></td><td>{bundle.category}<small>{bundle.quantity} items</small></td><td>{bundle.centre}</td><td><StatusPill status={bundle.status} /></td><td><button className="icon-action" onClick={() => onView(bundle)} aria-label={`View ${bundle.id}`}><ChevronRight size={18} /></button></td></tr>)}</tbody></table></div>
+}
+
+function BundleCard({ bundle, action, actionText, disabled, expanded, onToggle, onAction }) {
+  return <article className="vol-bundle-card"><div className="vol-card-top"><span className="vol-category"><Package size={15} /> {bundle.category}</span><StatusPill status={bundle.status} /></div><h3>{bundle.title}</h3><div className="bundle-id">Bundle ID <b>{bundle.id}</b></div><div className="vol-card-meta"><span><Box size={15} /> {bundle.quantity} items</span><span><Home size={15} /> {bundle.centre}</span><span><MapPin size={15} /> {bundle.address}</span></div><button className="detail-toggle" onClick={onToggle}>{expanded ? 'Hide pickup details' : 'View pickup details'} <ChevronDown size={15} className={expanded ? 'chevron-up' : ''} /></button>{expanded && <BundleDetails bundle={bundle} />}{action && <button className="button dash-action" disabled={disabled} onClick={onAction}>{actionText}<ArrowRight size={16} /></button>}</article>
+}
+
+function DashboardShell({ role, nav, active, setActive, children }) {
+  const [mobileNav, setMobileNav] = useState(false)
+  const isCentre = role === 'centre'
+  return <div className="dashboard-layout"><aside className={`dash-sidebar ${mobileNav ? 'sidebar-open' : ''}`}><DashboardBrand /><div className="sidebar-workspace"><span className="workspace-avatar">{isCentre ? <Box size={17} /> : 'JL'}</span><span><b>{isCentre ? 'Northside Centre' : VOLUNTEER_NAME}</b><small>{isCentre ? 'Donation centre' : 'Volunteer'}</small></span><ChevronDown size={15} /></div><span className="sidebar-label">WORKSPACE</span><nav className="sidebar-nav" aria-label="Dashboard navigation">{nav.map(({ id, label, icon: Icon }) => <button key={id} className={active === id ? 'active' : ''} onClick={() => { setActive(id); setMobileNav(false) }}><Icon size={17} />{label}{id === 'create' && <Plus className="nav-plus" size={15} />}</button>)}</nav><div className="sidebar-spacer" /><div className="sidebar-help"><span><CircleHelp size={16} /></span><b>Need a hand?</b><small>This demo is designed to explore the WinterRelief flow.</small></div><a className="sidebar-home" href="#/"><ArrowLeft size={16} />Return to homepage</a><div className="sidebar-demo"><span className="live-dot" /> DEMO MODE</div></aside><div className="dashboard-content"><header className="dash-header"><button className="dash-menu" onClick={() => setMobileNav(!mobileNav)} aria-label="Toggle dashboard navigation">{mobileNav ? <X size={19} /> : <Menu size={19} />}</button><div className="breadcrumb">WinterRelief <ChevronRight size={14} /> {isCentre ? 'Donation centre' : 'Volunteer'}</div><div className="dash-header-right"><span className="demo-tag"><i /> Demo workspace</span><span className="profile-avatar">{isCentre ? 'NC' : 'JL'}</span></div></header><main className="dash-main"><DemoNotice />{children}</main></div></div>
+}
+
+function CentreForm({ onCancel, onSubmit, error, loading }) {
+  const [form, setForm] = useState({ title: '', category: '', quantity: '', centre: 'Northside Community Centre', address: '', instructions: '' })
+  const update = (event) => setForm({ ...form, [event.target.name]: event.target.value })
+  const submit = (event) => { event.preventDefault(); onSubmit({ ...form, quantity: Number(form.quantity) }) }
+  return <section className="dash-panel form-panel"><div className="panel-heading"><div><span className="panel-eyebrow">ADD TO YOUR COMMUNITY</span><h2>Create donation bundle</h2><p>Share the details volunteers need to collect and deliver your supplies.</p></div><span className="form-step">NEW BUNDLE <b>·</b> 01</span></div>{error && <div className="inline-error" role="alert">{error}</div>}<form className="bundle-form" onSubmit={submit}><label>Bundle title<input name="title" value={form.title} onChange={update} placeholder="e.g. Warm layers for families" required minLength="3" maxLength="70" /></label><label>Items category<select name="category" value={form.category} onChange={update} required><option value="" disabled>Select a category</option>{categories.map((category) => <option key={category}>{category}</option>)}</select></label><label>Quantity<input name="quantity" type="number" min="1" max="5000" value={form.quantity} onChange={update} placeholder="Number of items" required /></label><label>Collection centre name<input name="centre" value={form.centre} onChange={update} placeholder="Your centre or organisation" required minLength="2" maxLength="80" /></label><label className="full-field">Complete pickup address<textarea name="address" value={form.address} onChange={update} placeholder="Street address, neighborhood, city" required minLength="8" maxLength="200" rows="3" /></label><label className="full-field">Additional instructions <span className="optional-label">Optional</span><textarea name="instructions" value={form.instructions} onChange={update} placeholder="Pickup window, entrance details, who to ask for…" maxLength="300" rows="3" /></label><div className="form-footer"><small><span className="required-star">*</span> Required fields. Bundle starts as AVAILABLE.</small><div><button className="button button-quiet" type="button" onClick={onCancel}>Cancel</button><button className="button" type="submit" disabled={loading}>{loading ? 'Creating…' : 'Create bundle'} <ArrowRight size={16} /></button></div></div></form></section>
+}
+
+function CentreDashboard({ route }) {
+  const [bundles, setBundles] = useState(() => getBundles())
+  const [active, setActive] = useState(route === 'create' ? 'create' : route === 'all-bundles' ? 'bundles' : 'overview')
+  const [selected, setSelected] = useState(null)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [loading, setLoading] = useState(false)
+  const stats = [{ label: 'Total bundles created', value: bundles.length, icon: Package, tone: 'tone-blue' }, { label: 'Available bundles', value: bundles.filter((b) => b.status === 'AVAILABLE').length, icon: Box, tone: 'tone-slate' }, { label: 'Claimed bundles', value: bundles.filter((b) => b.status === 'CLAIMED').length, icon: Truck, tone: 'tone-blush' }, { label: 'Delivered bundles', value: bundles.filter((b) => b.status === 'DELIVERED').length, icon: Check, tone: 'tone-green' }]
+  const filtered = active === 'bundles' ? bundles : bundles.slice(0, 5)
+  const nav = [{ id: 'overview', label: 'Overview', icon: Home }, { id: 'bundles', label: 'All bundles', icon: ClipboardList }, { id: 'create', label: 'Create a bundle', icon: Plus }]
+  const submit = (details) => {
+    setLoading(true); setError(''); setNotice('')
+    try { const created = createBundle(details); setBundles(getBundles()); setNotice(`${created.id} is now available for volunteers.`); setActive('bundles') }
+    catch { setError('Could not save this bundle in local storage. Check your browser settings and try again.') }
+    finally { setLoading(false) }
+  }
+  return <DashboardShell role="centre" nav={nav} active={active} setActive={(value) => { setActive(value); setNotice(''); setError('') }}><div className="page-heading"><div><span className="panel-eyebrow">DONATION CENTRE WORKSPACE</span><h1>{active === 'create' ? 'Create a bundle' : active === 'bundles' ? 'Your donation bundles' : 'Good morning, Northside.'}</h1><p>{active === 'create' ? 'A few details help volunteers collect your supplies smoothly.' : 'Here’s how your winter supplies are moving through the community.'}</p></div><button className="button" onClick={() => { setActive('create'); setNotice('') }}><Plus size={17} /> Create donation bundle</button></div>
+    {notice && <div className="success-banner" role="status"><Check size={17} />{notice}</div>}
+    {active === 'create' ? <CentreForm onCancel={() => setActive('overview')} onSubmit={submit} error={error} loading={loading} /> : <>{active === 'overview' && <div className="stats-grid">{stats.map((item) => <StatTile {...item} key={item.label} />)}</div>}<section className="dash-panel"><div className="panel-heading list-heading"><div><span className="panel-eyebrow">{active === 'overview' ? 'RECENT ACTIVITY' : 'BUNDLE TRACKER'}</span><h2>{active === 'overview' ? 'Your latest bundles' : 'All donation bundles'}</h2><p>Track each bundle from the centre to its final delivery.</p></div><span className="results-count">{bundles.length} total</span></div><BundleTable bundles={filtered} onView={setSelected} /></section></>}
+    <p className="page-footnote"><Clock3 size={14} /> Statuses update as volunteers claim and complete deliveries in this shared browser demo.</p>
+    {selected && <div className="modal-backdrop" role="presentation" onClick={() => setSelected(null)}><section className="detail-modal" role="dialog" aria-modal="true" aria-labelledby="detail-title" onClick={(event) => event.stopPropagation()}><button className="modal-close" onClick={() => setSelected(null)} aria-label="Close details"><X size={18} /></button><span className="panel-eyebrow">BUNDLE DETAILS · {selected.id}</span><h2 id="detail-title">{selected.title}</h2><div className="modal-status"><StatusPill status={selected.status} /></div><div className="modal-info"><div><b>Category & quantity</b><span>{selected.category} · {selected.quantity} items</span></div><div><b>Collection centre</b><span>{selected.centre}</span></div><BundleDetails bundle={selected} /></div></section></div>}
+    </DashboardShell>
+}
+
+function VolunteerDashboard({ route }) {
+  const [bundles, setBundles] = useState(() => getBundles())
+  const [query, setQuery] = useState('')
+  const [category, setCategory] = useState('All categories')
+  const [active, setActive] = useState(route === 'my-deliveries' ? 'deliveries' : 'browse')
+  const [expanded, setExpanded] = useState('')
+  const [message, setMessage] = useState({ type: '', text: '' })
+  const [loading, setLoading] = useState(false)
+  const available = useMemo(() => bundles.filter((bundle) => bundle.status === 'AVAILABLE' && (category === 'All categories' || bundle.category === category) && `${bundle.title} ${bundle.id} ${bundle.centre} ${bundle.address} ${bundle.category}`.toLowerCase().includes(query.toLowerCase())), [bundles, category, query])
+  const claimed = bundles.filter((bundle) => bundle.volunteer === VOLUNTEER_NAME && bundle.status !== 'AVAILABLE')
+  const nav = [{ id: 'browse', label: 'Browse bundles', icon: Search }, { id: 'deliveries', label: 'My deliveries', icon: Truck }]
+  const claim = (bundle) => {
+    if (!window.confirm(`Claim ${bundle.id} for delivery? This will reserve the bundle for ${VOLUNTEER_NAME} in this demo.`)) return
+    setLoading(true); setMessage({ type: '', text: '' })
+    try { const updated = updateBundle(bundle.id, { from: 'AVAILABLE', to: 'CLAIMED', volunteer: VOLUNTEER_NAME }); setBundles(updated); setActive('deliveries'); setMessage({ type: 'success', text: `${bundle.id} is yours. Thank you for helping get these supplies delivered.` }) }
+    catch (error) { setBundles(getBundles()); setMessage({ type: 'error', text: error.message }) }
+    finally { setLoading(false) }
+  }
+  const advance = (bundle) => {
+    const next = bundle.status === 'CLAIMED' ? 'PICKED_UP' : 'DELIVERED'
+    const action = next === 'PICKED_UP' ? 'mark this bundle as picked up' : 'confirm that this bundle has been delivered'
+    if (!window.confirm(`Are you sure you want to ${action}?`)) return
+    setMessage({ type: '', text: '' })
+    try { const updated = updateBundle(bundle.id, { from: bundle.status, to: next }); setBundles(updated); setMessage({ type: 'success', text: `${bundle.id} status updated to ${statusLabel(next)}.` }) }
+    catch (error) { setBundles(getBundles()); setMessage({ type: 'error', text: error.message }) }
+  }
+  return <DashboardShell role="volunteer" nav={nav} active={active} setActive={(value) => { setActive(value); setMessage({ type: '', text: '' }) }}><div className="welcome-banner"><div><span className="panel-eyebrow">YOUR VOLUNTEER SPACE</span><h1>Welcome back, Jordan.</h1><p>A little of your time can bring a lot of warmth to a neighbor.</p></div><div className="welcome-art"><Snowflake size={54} /><Heart size={19} /></div></div>
+    {message.text && <div className={`${message.type === 'error' ? 'error-banner' : 'success-banner'}`} role={message.type === 'error' ? 'alert' : 'status'}>{message.type === 'error' ? <CircleHelp size={17} /> : <Check size={17} />}{message.text}</div>}
+    {active === 'browse' ? <section className="dash-panel browse-panel"><div className="panel-heading list-heading"><div><span className="panel-eyebrow">READY FOR A KIND HAND</span><h2>Available bundles</h2><p>Find supplies waiting for a volunteer in your community.</p></div><span className="results-count">{available.length} available</span></div><div className="bundle-filters"><label className="search-box"><Search size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by name, centre or location" aria-label="Search bundles" /></label><select value={category} onChange={(event) => setCategory(event.target.value)} aria-label="Filter by category"><option>All categories</option>{categories.map((item) => <option key={item}>{item}</option>)}</select></div>{loading && <div className="loading-state">Updating bundle…</div>}{available.length ? <div className="vol-bundle-grid">{available.map((bundle) => <BundleCard key={bundle.id} bundle={bundle} action actionText="Claim delivery" onAction={() => claim(bundle)} expanded={expanded === bundle.id} onToggle={() => setExpanded(expanded === bundle.id ? '' : bundle.id)} />)}</div> : <div className="empty-state"><span><Search size={23} /></span><b>{query || category !== 'All categories' ? 'No matching bundles found' : 'All caught up for now'}</b><small>{query || category !== 'All categories' ? 'Try a different search or category.' : 'New bundles will show here as centres list winter supplies.'}</small></div>}</section> : <section className="dash-panel browse-panel"><div className="panel-heading list-heading"><div><span className="panel-eyebrow">YOUR KINDNESS IN MOTION</span><h2>My deliveries</h2><p>Keep each delivery moving from pickup to its final destination.</p></div><span className="results-count">{claimed.filter((bundle) => bundle.status !== 'DELIVERED').length} in progress</span></div>{claimed.length ? <div className="vol-bundle-grid">{claimed.map((bundle) => <BundleCard key={bundle.id} bundle={bundle} action={bundle.status !== 'DELIVERED'} actionText={bundle.status === 'CLAIMED' ? 'Mark as picked up' : 'Mark as delivered'} onAction={() => advance(bundle)} expanded={expanded === bundle.id} onToggle={() => setExpanded(expanded === bundle.id ? '' : bundle.id)} />)}</div> : <div className="empty-state"><span><Truck size={23} /></span><b>No deliveries claimed yet</b><small>Browse available bundles and claim one to get started.</small><button className="text-link" onClick={() => setActive('browse')}>Browse bundles <ArrowRight size={15} /></button></div>}</section>}
+    <p className="page-footnote"><Heart size={14} /> Thank you for making warmth travel a little farther.</p></DashboardShell>
+}
+
+export default function DashboardApp({ route }) {
+  if (route === 'roles') return <RoleSelection />
+  if (route === 'centre' || route === 'create' || route === 'all-bundles') return <CentreDashboard route={route} />
+  if (route === 'volunteer' || route === 'my-deliveries') return <VolunteerDashboard route={route} />
+  return <RoleSelection />
+}
