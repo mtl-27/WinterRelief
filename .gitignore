@@ -1,0 +1,10 @@
+*.zip
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+backend/test-*.json
+backend/*-response*.json
+
+/aws-data/
