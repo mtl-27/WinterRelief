@@ -15,6 +15,8 @@ During a winter cold wave, useful supplies can be available locally while people
 
 WinterRelief provides two role-based workspaces. Donation centres publish winter-supply bundles with collection details. Volunteers browse available bundles, claim one, and update its delivery status as they complete the handoff. Cognito authenticates users, API Gateway validates JWTs, and backend handlers use verified claims for role and ownership checks.
 
+The implemented application roles are **Donation Centre** and **Volunteer**. Shelters and people in need are delivery destinations, not user roles; an administrator may assign Donation Centre membership but is not a separate application role.
+
 The dashboards synchronize with the API every 10 seconds and refresh when the browser regains focus or visibility. Mutations also refresh the list immediately. If a concurrent action makes a bundle stale, the frontend handles the conflict response and fetches the latest server state.
 
 ## Features
@@ -39,6 +41,40 @@ The dashboards synchronize with the API every 10 seconds and refresh when the br
 ```text
 AVAILABLE → CLAIMED → PICKED_UP → DELIVERED
 ```
+
+## Application Screenshots
+
+These screenshots show the public application, both role workspaces, bundle creation, and the AWS request flow.
+
+### WinterRelief homepage
+
+![WinterRelief public homepage with the winter-relief introduction and role entry points](docs/screenshots/homepage.png)
+
+*The public homepage introduces the service and links visitors to the centre and volunteer sign-in flows.*
+
+### Donation Centre dashboard
+
+![Donation Centre dashboard displaying bundle tracking and centre workspace navigation](docs/screenshots/donation-centre-dashboard.png)
+
+*Donation Centre users review bundle activity and open the bundle creation form.*
+
+### Create Donation Bundle
+
+![Create Donation Bundle form with item, quantity, pickup address, and instructions fields](docs/screenshots/create-bundle.png)
+
+*The form captures the supply and pickup details used to create an available bundle.*
+
+### Volunteer dashboard
+
+![Volunteer dashboard showing available bundles and delivery actions](docs/screenshots/volunteer-dashboard.png)
+
+*Volunteers browse available bundles and manage their claimed deliveries.*
+
+### AWS architecture
+
+![WinterRelief AWS architecture showing the React frontend, Cognito, API Gateway, Lambda functions, and DynamoDB](docs/screenshots/aws-architecture.png)
+
+*Cognito authenticates users, API Gateway validates JWTs, and Lambda functions apply role and ownership checks around DynamoDB operations.*
 
 ## User workflow
 
@@ -255,6 +291,13 @@ The repository does not provide CloudFormation, AWS SAM, CDK, Terraform, or a co
 - Add browser-level end-to-end tests for OAuth redirects, role denial, responsive layouts, and real API interactions.
 - Add deployment automation and environment-specific configuration outside the application source.
 - Add operational dashboards and alarms for API/Lambda failures and DynamoDB throttling.
+
+## AI Tools Used
+
+- **OpenAI Codex** – assisted with implementation, debugging, code improvements, and project documentation.
+- **GitHub Copilot** – assisted with code suggestions, frontend improvements, test development, and documentation.
+
+AI-generated suggestions were reviewed, modified where necessary, and tested before being integrated into the project.
 
 ## Acknowledgements
 
