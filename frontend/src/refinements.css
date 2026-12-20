@@ -86,6 +86,45 @@ body { color: var(--navy); }
 .breadcrumb { font-size: 12px; }
 .profile-avatar { flex: none; }
 
+/* Readable type scale across the landing page and both authenticated workspaces. */
+.site-header .main-nav { font-size: 14px; }
+.site-header .button-small { font-size: 14px; }
+.hero-intro { font-size: 16px; line-height: 1.75; }
+.hero-note { font-size: 14px; line-height: 1.5; }
+.section-heading > p, .step-card p, .role-card p, .why-copy > p { font-size: 15px; line-height: 1.7; }
+.step-card h3, .role-card h3 { font-size: 20px; line-height: 1.35; }
+.step-number, .role-kicker, .eyebrow { font-size: 12px; }
+.community-band h2 { font-size: 22px; }
+.community-band p { font-size: 15px; }
+.role-card .text-link, .community-band .text-link { font-size: 14px; }
+.footer-brand-col p { font-size: 15px; }
+.footer-links b { font-size: 14px; }
+.footer-links a, .footer-bottom { font-size: 13px; }
+.page-heading h1, .welcome-banner h1 { font-size: 28px; line-height: 1.25; }
+.page-heading p, .welcome-banner p, .panel-heading p { font-size: 15px; line-height: 1.6; }
+.panel-heading h2, .detail-modal h2 { font-size: 22px; }
+.panel-eyebrow { font-size: 12px; }
+.bundle-form label { font-size: 15px; line-height: 1.5; }
+.bundle-form input, .bundle-form select, .bundle-form textarea,
+.bundle-filters select, .search-box input, .auth-card input { font-size: 16px; }
+.bundle-form input, .bundle-form select { min-height: 48px; }
+.bundle-form textarea { line-height: 1.5; }
+.bundle-form .optional-label, .form-footer small { font-size: 13px; }
+.button, .button-small, .button-quiet, .sidebar-nav button, .detail-toggle { font-size: 14px; }
+.dash-action { font-size: 15px; }
+.success-banner, .error-banner { font-size: 14px; }
+.vol-category, .vol-card-meta > span, .bundle-table td, .modal-info span, .bundle-details span { font-size: 14px; }
+.bundle-table td b { font-size: 16px; }
+.bundle-table th { font-size: 12px; }
+.bundle-table td small, .identifier-label, .identifier code { font-size: 13px; }
+.status-pill { font-size: 13px; }
+.empty-state > b { font-size: 16px; }
+.empty-state > small, .loading-state, .page-footnote { font-size: 14px; }
+.role-intro, .role-choice small { font-size: 15px; line-height: 1.65; }
+.role-choice strong { font-size: 24px; }
+.choice-kicker, .choice-link { font-size: 13px; }
+.demo-notice { font-size: 14px; }
+
 @media (max-width: 700px) {
   .community-band .stats-inner { grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding-block: 19px; }
   .community-band h2 { font-size: 18px; }
@@ -95,6 +134,10 @@ body { color: var(--navy); }
   .detail-modal h2 { padding-right: 30px; font-size: 23px; }
   .vol-card-meta > span { align-items: flex-start; }
   .vol-card-meta .identifier { flex-wrap: wrap; }
+  .role-main h1 { font-size: 38px; }
+  .page-heading h1, .welcome-banner h1 { font-size: 26px; }
+  .section-heading h2, .why-copy h2 { font-size: 32px; }
+  .community-band p { font-size: 14px; }
 }
 
 @media (max-width: 390px) {

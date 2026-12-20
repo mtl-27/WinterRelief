@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Box, Check, ChevronDown, ChevronRight, CircleHelp, ClipboardList, Clock3, Copy, Heart, Home, MapPin, Menu, Package, Plus, Search, Snowflake, Truck, X } from 'lucide-react'
 import { categories, claimBundle, createBundle, getBundles, mutateAndRefresh, updateBundleStatus } from '../data/bundles.js'
+import { createBundleSynchronizer, refreshAfterActiveRequest } from '../data/bundleSync.js'
 import './dashboard.css'
 
 const statusLabel = (status) => ({ AVAILABLE: 'Available', CLAIMED: 'Claimed', PICKED_UP: 'Picked up', DELIVERED: 'Delivered' }[status] || status)
@@ -76,15 +77,35 @@ function CentreDashboard({ route, user, onSignOut }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [loading, setLoading] = useState(false)
-  const refresh = async () => setBundles(await getBundles())
-  useEffect(() => { setLoading(true); refresh().catch((err) => setError(err.message)).finally(() => setLoading(false)) }, [])
+  const refreshRequest = useRef(null)
+  const refresh = async () => {
+    if (refreshRequest.current) return refreshRequest.current
+    const request = getBundles()
+    refreshRequest.current = request
+    try {
+      const latest = await request
+      setBundles(latest)
+      setError('')
+      return latest
+    } finally {
+      if (refreshRequest.current === request) refreshRequest.current = null
+    }
+  }
+  useEffect(() => {
+    let mounted = true
+    const synchronizer = createBundleSynchronizer(refresh, (err) => { if (mounted) setError(err.message || 'Could not refresh bundles.') })
+    setLoading(true)
+    void synchronizer.refresh().finally(() => { if (mounted) setLoading(false) })
+    const stop = synchronizer.start()
+    return () => { mounted = false; stop() }
+  }, [])
   const stats = [{ label: 'Total bundles created', value: bundles.length, icon: Package, tone: 'tone-blue' }, { label: 'Available bundles', value: bundles.filter((b) => b.status === 'AVAILABLE').length, icon: Box, tone: 'tone-slate' }, { label: 'Claimed bundles', value: bundles.filter((b) => b.status === 'CLAIMED').length, icon: Truck, tone: 'tone-blush' }, { label: 'Delivered bundles', value: bundles.filter((b) => b.status === 'DELIVERED').length, icon: Check, tone: 'tone-green' }]
   const filtered = active === 'bundles' ? bundles : bundles.slice(0, 5)
   const nav = [{ id: 'overview', label: 'Overview', icon: Home }, { id: 'bundles', label: 'All bundles', icon: ClipboardList }, { id: 'create', label: 'Create a bundle', icon: Plus }]
   const submit = async (details) => {
     if (loading) return
     setLoading(true); setError(''); setNotice('')
-    try { const created = await createBundle(details); await refresh(); setNotice(`${created.title} is now available for volunteers.`); setActive('bundles') }
+    try { const created = await createBundle(details); await refreshAfterActiveRequest(refresh, () => refreshRequest.current); setNotice(`${created.title} is now available for volunteers.`); setActive('bundles') }
     catch (err) { setError(err.message || 'Could not create this bundle.') }
     finally { setLoading(false) }
   }
@@ -105,8 +126,28 @@ function VolunteerDashboard({ route, user, onSignOut }) {
   const [message, setMessage] = useState({ type: '', text: '' })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const refresh = async () => setBundles(await getBundles())
-  useEffect(() => { setLoading(true); refresh().catch((err) => setError(err.message)).finally(() => setLoading(false)) }, [])
+  const refreshRequest = useRef(null)
+  const refresh = async () => {
+    if (refreshRequest.current) return refreshRequest.current
+    const request = getBundles()
+    refreshRequest.current = request
+    try {
+      const latest = await request
+      setBundles(latest)
+      setError('')
+      return latest
+    } finally {
+      if (refreshRequest.current === request) refreshRequest.current = null
+    }
+  }
+  useEffect(() => {
+    let mounted = true
+    const synchronizer = createBundleSynchronizer(refresh, (err) => { if (mounted) setError(err.message || 'Could not refresh bundles.') })
+    setLoading(true)
+    void synchronizer.refresh().finally(() => { if (mounted) setLoading(false) })
+    const stop = synchronizer.start()
+    return () => { mounted = false; stop() }
+  }, [])
   const volunteerId = user?.claims?.sub
   const available = useMemo(() => bundles.filter((bundle) => bundle.status === 'AVAILABLE' && (category === 'All categories' || bundle.category === category) && `${bundle.title} ${bundle.id} ${bundle.centre} ${bundle.address} ${bundle.category}`.toLowerCase().includes(query.toLowerCase())), [bundles, category, query])
   const claimed = bundles.filter((bundle) => bundle.volunteerId === volunteerId && bundle.status !== 'AVAILABLE')
@@ -115,7 +156,7 @@ function VolunteerDashboard({ route, user, onSignOut }) {
     if (loading) return
     setLoading(true); setMessage({ type: '', text: '' })
     try {
-      const outcome = await mutateAndRefresh(() => claimBundle(bundle.id), refresh)
+      const outcome = await mutateAndRefresh(() => claimBundle(bundle.id), () => refreshAfterActiveRequest(refresh, () => refreshRequest.current))
       if (outcome.conflict) setMessage({ type: 'error', text: 'This bundle status changed. The latest status has been refreshed.' })
       else { setActive('deliveries'); setMessage({ type: 'success', text: `${bundle.title} has been claimed successfully.` }) }
     } catch (err) { setMessage({ type: 'error', text: err.message }) }
@@ -127,7 +168,7 @@ function VolunteerDashboard({ route, user, onSignOut }) {
     setMessage({ type: '', text: '' })
     setLoading(true)
     try {
-      const outcome = await mutateAndRefresh(() => updateBundleStatus(bundle.id, next), refresh)
+      const outcome = await mutateAndRefresh(() => updateBundleStatus(bundle.id, next), () => refreshAfterActiveRequest(refresh, () => refreshRequest.current))
       setMessage(outcome.conflict
         ? { type: 'error', text: 'This bundle status changed. The latest status has been refreshed.' }
         : { type: 'success', text: next === 'PICKED_UP'
