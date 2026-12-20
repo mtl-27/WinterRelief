@@ -1,0 +1,104 @@
+/* Shared WinterRelief refinements. Semantic status tones complement the core palette. */
+:root {
+  --navy: #20365A;
+  --blue: #496B94;
+  --slate: #A5B6D0;
+  --ice: #B7D0E5;
+  --blush: #F8D3CA;
+  --line: #DCE5EF;
+}
+
+body { color: var(--navy); }
+.button { background: var(--navy); border-color: var(--navy); }
+.button:hover { background: var(--blue); border-color: var(--blue); }
+.button-outline { background: transparent; color: var(--navy); }
+.button-outline:hover { color: white; }
+.hero-art { background: #EDF3F8; }
+.stats-band { background: #F5F8FB; border-color: #DCE5EF; }
+.community-band .stats-inner { min-height: 132px; grid-template-columns: auto minmax(0, 1fr) auto; gap: 20px; }
+.community-mark { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; color: var(--blue); background: #E6EEF6; }
+.community-band h2 { color: var(--navy); font-size: 20px; letter-spacing: -.4px; margin: 0 0 5px; }
+.community-band p { color: #526985; font-size: 14px; line-height: 1.6; margin: 0; max-width: 700px; }
+.community-band .text-link { white-space: nowrap; font-size: 13px; }
+.hero-community-icon { display: grid; place-items: center; width: 29px; height: 29px; flex: none; border-radius: 50%; color: var(--blue); background: #EAF1F7; }
+.role-card, .step-card, .auth-card, .dash-panel, .vol-bundle-card { border-color: #DCE5EF; }
+.role-card:hover, .role-choice:hover { border-color: var(--ice); }
+.step-icon, .choice-icon, .role-icon { background: #EAF1F7; color: var(--blue); }
+.volunteer-card .role-icon, .volunteer-choice .choice-icon { background: #FBEAE6; color: #805C61; }
+.role-card p, .section-heading > p, .why-copy > p, .role-intro { color: #526985; }
+.main-nav, .hero-intro, .hero-note, .page-heading p, .panel-heading p { color: #526985; }
+
+.dashboard-layout { background: #F4F7FA; }
+.dash-sidebar, .dash-header, .dash-panel, .vol-bundle-card { background: #fff; }
+.dashboard-content, .dash-sidebar, .dash-header, .dash-panel, .vol-bundle-card { border-color: #DCE5EF; }
+.welcome-banner { background: #EAF1F7; border-color: #D4E1ED; }
+.welcome-art { background: #DCE8F2; color: var(--blue); }
+.welcome-art svg:last-child { color: #805C61; background: var(--blush); }
+.page-heading h1, .panel-heading h2, .vol-bundle-card h3, .detail-modal h2 { color: var(--navy); }
+.panel-eyebrow, .vol-card-meta span, .vol-category { color: #526985; }
+.status-pill { min-width: 94px; justify-content: center; padding: 6px 10px; border: 1px solid transparent; font-size: 12px; font-weight: 700; line-height: 1.2; }
+.status-available { color: #315D45; background: #E8F3EB; border-color: #C8DDCE; }
+.status-claimed { color: #72551E; background: #F8F0DC; border-color: #E8D9AE; }
+.status-picked_up { color: #345A7B; background: #E8F1F8; border-color: #C8D9E8; }
+.status-delivered { color: #475B6B; background: #E9EFF2; border-color: #D0DCE2; }
+.status-pill i { width: 7px; height: 7px; }
+.success-banner { align-items: flex-start; padding: 13px 15px; border: 1px solid #BBD8C5; background: #EAF5ED; color: #24563A; font-size: 14px; line-height: 1.55; font-weight: 600; overflow-wrap: anywhere; }
+.success-banner svg { color: #267246; flex: none; margin-top: 2px; stroke-width: 2.5; }
+.error-banner { padding: 12px 14px; border: 1px solid #E8C7C1; background: #FFF1EE; color: #7C403B; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+.identifier { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; color: #526985; vertical-align: middle; }
+.identifier-label { color: #657790; font-size: 12px; }
+.identifier code { max-width: 100%; color: #304765; font: 500 12px/1.4 'DM Sans', sans-serif; overflow-wrap: anywhere; }
+.copy-id { display: inline-flex; align-items: center; gap: 4px; padding: 3px 5px; border: 1px solid #DCE5EF; border-radius: 4px; background: #F5F8FB; color: var(--blue); font: inherit; font-size: 11px; line-height: 1.2; cursor: pointer; }
+.copy-id:hover { background: #EAF1F7; border-color: var(--ice); }
+.identifier-value { color: #526985; font-size: 13px; }
+.bundle-table td .identifier { margin-top: 4px; }
+.bundle-table td .identifier-label { display: none; }
+.bundle-table td { font-size: 13px; }
+.bundle-table td b { font-size: 15px; }
+.bundle-table th { font-size: 11px; }
+.bundle-table td small { font-size: 12px; }
+.bundle-id { font-size: 12px; overflow-wrap: anywhere; }
+.vol-bundle-card { padding: 18px; }
+.vol-bundle-card h3 { font-size: 19px; line-height: 1.35; overflow-wrap: anywhere; }
+.vol-card-meta { gap: 10px; }
+.vol-card-meta > span { font-size: 13px; overflow-wrap: anywhere; }
+.vol-card-meta > span > .identifier { display: inline-flex; }
+.detail-toggle { font-size: 13px; min-height: 36px; }
+.dash-action { min-height: 44px; font-size: 14px; }
+.bundle-details { padding: 14px; gap: 14px; }
+.modal-info b, .bundle-details b { color: #526985; font-size: 12px; letter-spacing: .45px; }
+.modal-info span, .bundle-details span { color: #304765; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.bundle-details .identifier-label { font-size: 12px; }
+.bundle-details .identifier code { font-size: 13px; }
+.detail-modal { width: min(560px, calc(100% - 28px)); max-height: min(90dvh, 760px); padding: 28px; }
+.detail-modal h2 { font-size: 26px; line-height: 1.25; overflow-wrap: anywhere; }
+.modal-info { gap: 16px; }
+.dash-stat-label { font-size: 12px; }
+.page-footnote { font-size: 12px; line-height: 1.5; }
+.sidebar-workspace b { font-size: 13px; }
+.sidebar-workspace small { font-size: 12px; }
+.sidebar-workspace .identifier { margin-top: 4px; }
+.sidebar-workspace .identifier-label { display: none; }
+.sidebar-workspace .identifier code { font-size: 11px; }
+.sidebar-workspace .copy-id { padding: 2px 4px; font-size: 10px; }
+.sidebar-nav button, .sidebar-home { font-size: 13px; }
+.sidebar-help small { font-size: 12px; }
+.breadcrumb { font-size: 12px; }
+.profile-avatar { flex: none; }
+
+@media (max-width: 700px) {
+  .community-band .stats-inner { grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding-block: 19px; }
+  .community-band h2 { font-size: 18px; }
+  .community-band p { font-size: 13px; }
+  .community-band .text-link { grid-column: 2; justify-self: start; white-space: normal; }
+  .detail-modal { padding: 24px 18px; }
+  .detail-modal h2 { padding-right: 30px; font-size: 23px; }
+  .vol-card-meta > span { align-items: flex-start; }
+  .vol-card-meta .identifier { flex-wrap: wrap; }
+}
+
+@media (max-width: 390px) {
+  .stats-grid { grid-template-columns: 1fr 1fr; }
+  .status-pill { min-width: 84px; font-size: 11px; }
+  .dash-header-right .sidebar-home { padding-inline: 3px; }
+}
