@@ -10,6 +10,7 @@ const steps = [
   { icon: Users, number: '02', title: 'Volunteers step in', body: 'People nearby browse available bundles and claim one to deliver.' },
   { icon: Heart, number: '03', title: 'Warmth reaches home', body: 'Every handoff brings practical support to someone facing the cold.' },
 ]
+const dashboardRoutes = ['centre', 'create', 'all-bundles', 'volunteer', 'my-deliveries']
 
 function Brand() {
   return <a className="brand" href="#home" aria-label="WinterRelief home"><span className="brand-mark"><Snowflake size={22} strokeWidth={1.8} /></span><span>Winter<span className="brand-light">Relief</span></span></a>
@@ -30,7 +31,6 @@ function App() {
   const [form, setForm] = useState({ email: '', password: '', name: '', code: '' })
   const [error, setError] = useState('')
   const [confirming, setConfirming] = useState(false)
-  const dashboardRoutes = ['centre', 'create', 'all-bundles', 'volunteer', 'my-deliveries']
   const loginRoute = route.startsWith('login/')
   const routeWorkspace = route.startsWith('login/') ? route.split('/')[1] : null
   const savedWorkspace = sessionStorage.getItem('winterrelief-workspace')
@@ -41,10 +41,7 @@ function App() {
   const isCentreRoute = ['centre', 'create', 'all-bundles'].includes(route)
   useEffect(() => {
     const oauthCallback = window.location.search.includes('code=') || window.location.search.includes('error=')
-    if (!protectedRoute && !loginRoute && !oauthCallback) {
-      setLoading(false)
-      return
-    }
+    if (!protectedRoute && !loginRoute && !oauthCallback) return
     let mounted = true
     let restoring = false
     let callbackPending = window.location.search.includes('code=') || window.location.search.includes('error=')

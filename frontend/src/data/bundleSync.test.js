@@ -33,18 +33,18 @@ test('bundle synchronizer polls every ten seconds and refreshes on visible and f
 
   assert.equal(env.intervalId, 10_000)
   env.tick()
-  await new Promise((resolve) => setImmediate(resolve))
+  await Promise.resolve()
   assert.equal(calls, 1)
 
   env.documentTarget.visibilityState = 'hidden'
   env.documentTarget.emit('visibilitychange')
-  await new Promise((resolve) => setImmediate(resolve))
+  await Promise.resolve()
   assert.equal(calls, 1)
 
   env.documentTarget.visibilityState = 'visible'
   env.documentTarget.emit('visibilitychange')
   env.windowTarget.emit('focus')
-  await new Promise((resolve) => setImmediate(resolve))
+  await Promise.resolve()
   assert.equal(calls, 2)
   stop()
 })

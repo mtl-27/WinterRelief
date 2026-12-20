@@ -76,7 +76,7 @@ function CentreDashboard({ route, user, onSignOut }) {
   const [selected, setSelected] = useState(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const refreshRequest = useRef(null)
   const refresh = async () => {
     if (refreshRequest.current) return refreshRequest.current
@@ -94,7 +94,6 @@ function CentreDashboard({ route, user, onSignOut }) {
   useEffect(() => {
     let mounted = true
     const synchronizer = createBundleSynchronizer(refresh, (err) => { if (mounted) setError(err.message || 'Could not refresh bundles.') })
-    setLoading(true)
     void synchronizer.refresh().finally(() => { if (mounted) setLoading(false) })
     const stop = synchronizer.start()
     return () => { mounted = false; stop() }
@@ -124,7 +123,7 @@ function VolunteerDashboard({ route, user, onSignOut }) {
   const [active, setActive] = useState(route === 'my-deliveries' ? 'deliveries' : 'browse')
   const [expanded, setExpanded] = useState('')
   const [message, setMessage] = useState({ type: '', text: '' })
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const refreshRequest = useRef(null)
   const refresh = async () => {
@@ -143,7 +142,6 @@ function VolunteerDashboard({ route, user, onSignOut }) {
   useEffect(() => {
     let mounted = true
     const synchronizer = createBundleSynchronizer(refresh, (err) => { if (mounted) setError(err.message || 'Could not refresh bundles.') })
-    setLoading(true)
     void synchronizer.refresh().finally(() => { if (mounted) setLoading(false) })
     const stop = synchronizer.start()
     return () => { mounted = false; stop() }
