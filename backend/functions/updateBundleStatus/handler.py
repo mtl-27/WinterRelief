@@ -5,6 +5,7 @@ import binascii
 import json
 import logging
 import os
+import re
 from datetime import datetime, timezone
 from decimal import Decimal
 
@@ -21,6 +22,37 @@ EXPECTED_STATUS = {"PICKED_UP": "CLAIMED", "DELIVERED": "PICKED_UP"}
 
 class InvalidRequest(ValueError):
     """Raised when a request does not match the update schema."""
+
+
+class MissingClaims(Exception):
+    pass
+
+
+class Forbidden(Exception):
+    pass
+
+
+def _authenticated_volunteer_id(event):
+    try:
+        claims = event["requestContext"]["authorizer"]["jwt"]["claims"]
+    except (KeyError, TypeError):
+        raise MissingClaims
+    if not isinstance(claims, dict) or not isinstance(claims.get("sub"), str) or not claims["sub"].strip():
+        raise MissingClaims
+    groups = claims.get("cognito:groups", [])
+    if isinstance(groups, str):
+        try:
+            groups = json.loads(groups)
+        except (TypeError, ValueError):
+            groups = [groups]
+    if not isinstance(groups, list) or not all(isinstance(group, str) for group in groups):
+        raise Forbidden
+    role_tokens = set()
+    for group in groups:
+        role_tokens.update(re.findall(r"[A-Za-z]+", group))
+    if "Volunteers" not in role_tokens:
+        raise Forbidden
+    return claims["sub"].strip()
 
 
 def _json_default(value):
@@ -41,7 +73,7 @@ def _response(status_code, payload):
         "headers": {
             "Content-Type": "application/json",
             "Access-Control-Allow-Origin": "*",
-            "Access-Control-Allow-Methods": "POST, OPTIONS",
+            "Access-Control-Allow-Methods": "PATCH, OPTIONS",
             "Access-Control-Allow-Headers": "Content-Type, Authorization",
         },
         "body": json.dumps(payload, default=_json_default, allow_nan=False),
@@ -89,15 +121,16 @@ def _reject_json_constant(value):
 
 
 def _validate(payload):
-    required_fields = {"bundleId", "volunteerId", "status"}
+    required_fields = {"bundleId", "status"}
+    allowed_fields = required_fields | {"volunteerId"}  # Legacy field is ignored.
     missing_fields = required_fields - set(payload)
-    unexpected_fields = set(payload) - required_fields
+    unexpected_fields = set(payload) - allowed_fields
     if missing_fields:
         raise InvalidRequest("Missing required field(s): " + ", ".join(sorted(missing_fields)))
     if unexpected_fields:
         raise InvalidRequest("Unexpected field(s): " + ", ".join(sorted(unexpected_fields)))
 
-    for field in ("bundleId", "volunteerId"):
+    for field in ("bundleId",):
         value = payload[field]
         if not isinstance(value, str) or not value.strip():
             raise InvalidRequest(field + " must be a non-empty string.")
@@ -125,6 +158,11 @@ def lambda_handler(event, context):
         return _response(200, {"message": "CORS preflight successful."})
 
     try:
+        if not isinstance(event, dict):
+            raise InvalidRequest("API Gateway event must be an object.")
+        if _http_method(event) != "PATCH":
+            return _response(405, {"error": "Method not allowed"})
+        volunteer_id = _authenticated_volunteer_id(event)
         payload = _parse_body(event)
         _validate(payload)
 
@@ -134,7 +172,6 @@ def lambda_handler(event, context):
             return _response(500, {"error": "Internal server error"})
 
         bundle_id = payload["bundleId"].strip()
-        volunteer_id = payload["volunteerId"].strip()
         new_status = payload["status"]
         required_status = EXPECTED_STATUS[new_status]
         updated_at = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
@@ -174,6 +211,10 @@ def lambda_handler(event, context):
         bundle = result.get("Attributes", {})
         logger.info("Bundle %s status updated to %s by volunteer %s", bundle_id, new_status, volunteer_id)
         return _response(200, {"message": "Bundle status updated successfully.", "bundle": bundle})
+    except MissingClaims:
+        return _response(401, {"error": "Authentication required"})
+    except Forbidden:
+        return _response(403, {"error": "Volunteer access required"})
     except InvalidRequest as exc:
         logger.info("Rejected update bundle status request: %s", exc)
         return _response(400, {"error": "Invalid request", "details": str(exc)})

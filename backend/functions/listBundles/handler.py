@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import re
 from decimal import Decimal
 
 import boto3
@@ -18,6 +19,60 @@ VALID_STATUSES = {"AVAILABLE", "CLAIMED", "PICKED_UP", "DELIVERED"}
 class InvalidRequest(ValueError):
     """Raised when an API Gateway event contains invalid query parameters."""
 
+
+class MissingClaims(Exception):
+    pass
+
+
+class Forbidden(Exception):
+    pass
+
+
+def _identity(event):
+    try:
+        claims = event["requestContext"]["authorizer"]["jwt"]["claims"]
+    except (KeyError, TypeError):
+        raise MissingClaims
+
+    if (
+        not isinstance(claims, dict)
+        or not isinstance(claims.get("sub"), str)
+        or not claims["sub"].strip()
+    ):
+        raise MissingClaims
+
+    groups = claims.get("cognito:groups", [])
+
+    if isinstance(groups, str):
+        try:
+            groups = json.loads(groups)
+        except (TypeError, ValueError):
+            groups = [groups]
+
+    logger.info(
+        "JWT role diagnostic: claim_keys=%s groups_type=%s groups=%r",
+        sorted(claims.keys()),
+        type(groups).__name__,
+        groups,
+    )
+
+    if not isinstance(groups, list) or not all(isinstance(group, str) for group in groups):
+        raise Forbidden
+
+    # API Gateway normally supplies a string list. Some Cognito federated
+    # tokens serialize each provider group as one bracketed, space-separated
+    # string, e.g. "[pool_Google Volunteers]". Match role tokens only.
+    role_tokens = set()
+    for group in groups:
+        role_tokens.update(re.findall(r"[A-Za-z]+", group))
+
+    if "DonationCenters" in role_tokens:
+        return claims["sub"].strip(), "centre"
+
+    if "Volunteers" in role_tokens:
+        return claims["sub"].strip(), "volunteer"
+
+    raise Forbidden
 
 def _json_default(value):
     """Convert DynamoDB numeric and set values into JSON-compatible values."""
@@ -101,6 +156,7 @@ def lambda_handler(event, context):
         if _http_method(event) == "OPTIONS":
             return _response(200, {"message": "CORS preflight successful."})
 
+        user_id, role = _identity(event)
         status = _status_filter(event)
         table_name = os.environ.get("TABLE_NAME", "")
         if not table_name.strip():
@@ -109,9 +165,20 @@ def lambda_handler(event, context):
 
         dynamodb = boto3.resource("dynamodb", region_name=AWS_REGION)
         table = dynamodb.Table(table_name.strip())
-        bundles = _scan_all(table, status)
+        scanned = _scan_all(table, status)
+        if role == "centre":
+            bundles = [bundle for bundle in scanned if bundle.get("centerId") == user_id]
+        else:
+            bundles = [
+                bundle for bundle in scanned
+                if bundle.get("status") == "AVAILABLE" or bundle.get("claimedBy") == user_id
+            ]
         logger.info("Listed %d bundles%s", len(bundles), " with status " + status if status else "")
         return _response(200, {"bundles": bundles, "count": len(bundles)})
+    except MissingClaims:
+        return _response(401, {"error": "Authentication required"})
+    except Forbidden:
+        return _response(403, {"error": "Application role required"})
     except InvalidRequest as exc:
         logger.info("Rejected list bundles request: %s", exc)
         return _response(400, {"error": "Invalid request", "details": str(exc)})

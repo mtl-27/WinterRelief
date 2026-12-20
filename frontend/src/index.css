@@ -25,5 +25,5 @@
 body { margin: 0; min-width: 320px; }
 button, a { font: inherit; }
 a { color: inherit; }
-::selection { background: var(--blush); color: var(--navy); }
+::selection { background: #DCEBFA; color: #173B63; }
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }

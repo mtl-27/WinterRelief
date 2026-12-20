@@ -20,11 +20,11 @@ class ListBundlesHandlerTests(unittest.TestCase):
     def setUp(self):
         self.event = {
             "version": "2.0",
-            "requestContext": {"http": {"method": "GET"}},
+            "requestContext": {"http": {"method": "GET"}, "authorizer": {"jwt": {"claims": {"sub": "centre-1", "cognito:groups": ["DonationCenters"]}}}},
             "queryStringParameters": None,
         }
         self.table = MagicMock()
-        self.table.scan.return_value = {"Items": [{"bundleId": "bundle-1", "quantity": Decimal("3")}]}
+        self.table.scan.return_value = {"Items": [{"bundleId": "bundle-1", "centerId": "centre-1", "quantity": Decimal("3")}]}
         self.dynamodb = MagicMock()
         self.dynamodb.Table.return_value = self.table
         self.resource = MagicMock(return_value=self.dynamodb)
@@ -45,7 +45,7 @@ class ListBundlesHandlerTests(unittest.TestCase):
         self.assertEqual(response["headers"]["Access-Control-Allow-Origin"], "*")
         self.assertIn("OPTIONS", response["headers"]["Access-Control-Allow-Methods"])
         body = json.loads(response["body"])
-        self.assertEqual(body, {"bundles": [{"bundleId": "bundle-1", "quantity": 3}], "count": 1})
+        self.assertEqual(body, {"bundles": [{"bundleId": "bundle-1", "centerId": "centre-1", "quantity": 3}], "count": 1})
         self.resource.assert_called_once_with("dynamodb", region_name="ap-south-1")
         self.dynamodb.Table.assert_called_once_with("WinterRelief-Bundles")
         self.table.scan.assert_called_once_with()
@@ -62,8 +62,8 @@ class ListBundlesHandlerTests(unittest.TestCase):
 
     def test_scan_paginates_until_no_last_key(self):
         self.table.scan.side_effect = [
-            {"Items": [{"bundleId": "one"}], "LastEvaluatedKey": {"bundleId": "one"}},
-            {"Items": [{"bundleId": "two"}]},
+            {"Items": [{"bundleId": "one", "centerId": "centre-1"}], "LastEvaluatedKey": {"bundleId": "one"}},
+            {"Items": [{"bundleId": "two", "centerId": "centre-1"}]},
         ]
         response = self._invoke()
         self.assertEqual(response["statusCode"], 200)
@@ -102,6 +102,59 @@ class ListBundlesHandlerTests(unittest.TestCase):
         response = self._invoke()
         self.assertEqual(response["statusCode"], 500)
         self.assertNotIn("private AWS failure details", response["body"])
+
+    def test_centre_sees_only_own_bundles(self):
+        self.table.scan.return_value = {"Items": [
+            {"bundleId": "mine", "centerId": "centre-1"},
+            {"bundleId": "other", "centerId": "centre-2"},
+        ]}
+        body = json.loads(self._invoke()["body"])
+        self.assertEqual([b["bundleId"] for b in body["bundles"]], ["mine"])
+
+    def test_volunteer_sees_available_and_own_claimed_bundles(self):
+        event = dict(self.event)
+        event["requestContext"] = {"http": {"method": "GET"}, "authorizer": {"jwt": {"claims": {"sub": "vol-1", "cognito:groups": ["Volunteers"]}}}}
+        self.table.scan.return_value = {"Items": [
+            {"bundleId": "available", "status": "AVAILABLE", "centerId": "centre-2"},
+            {"bundleId": "mine", "status": "CLAIMED", "claimedBy": "vol-1"},
+            {"bundleId": "theirs", "status": "CLAIMED", "claimedBy": "vol-2"},
+        ]}
+        body = json.loads(self._invoke(event)["body"])
+        self.assertEqual({b["bundleId"] for b in body["bundles"]}, {"available", "mine"})
+
+    def test_missing_claims_returns_401(self):
+        event = {"version": "2.0", "requestContext": {"http": {"method": "GET"}}}
+        self.assertEqual(self._invoke(event)["statusCode"], 401)
+
+    def test_unrecognized_group_returns_403(self):
+        event = dict(self.event)
+        event["requestContext"] = {"http": {"method": "GET"}, "authorizer": {"jwt": {"claims": {"sub": "u-1", "cognito:groups": ["Other"]}}}}
+        self.assertEqual(self._invoke(event)["statusCode"], 403)
+
+    def test_standard_cognito_group_list_is_recognized(self):
+        event = dict(self.event)
+        event["requestContext"] = {"http": {"method": "GET"}, "authorizer": {"jwt": {"claims": {"sub": "vol-1", "cognito:groups": ["Volunteers"]}}}}
+        self.table.scan.return_value = {"Items": [{"bundleId": "available", "status": "AVAILABLE"}]}
+        self.assertEqual(self._invoke(event)["statusCode"], 200)
+
+    def test_bracketed_provider_group_format_is_recognized(self):
+        event = dict(self.event)
+        event["requestContext"] = {"http": {"method": "GET"}, "authorizer": {"jwt": {"claims": {"sub": "vol-1", "cognito:groups": ["[ap-south-1_kSIWZEQGz_Google Volunteers]"]}}}}
+        self.table.scan.return_value = {"Items": [{"bundleId": "available", "status": "AVAILABLE"}]}
+        self.assertEqual(self._invoke(event)["statusCode"], 200)
+
+    def test_google_provider_group_alone_is_forbidden(self):
+        event = dict(self.event)
+        event["requestContext"] = {"http": {"method": "GET"}, "authorizer": {"jwt": {"claims": {"sub": "user-1", "cognito:groups": ["[ap-south-1_kSIWZEQGz_Google]"]}}}}
+        self.assertEqual(self._invoke(event)["statusCode"], 403)
+
+    def test_forged_query_identity_does_not_change_centre_filter(self):
+        event = dict(self.event, queryStringParameters={"centerId": "centre-2", "volunteerId": "u2"})
+        self.table.scan.return_value = {"Items": [
+            {"bundleId": "mine", "centerId": "centre-1"}, {"bundleId": "other", "centerId": "centre-2"}
+        ]}
+        body = json.loads(self._invoke(event)["body"])
+        self.assertEqual([b["bundleId"] for b in body["bundles"]], ["mine"])
 
 
 if __name__ == "__main__":

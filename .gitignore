@@ -8,3 +8,6 @@ backend/test-*.json
 backend/*-response*.json
 
 /aws-data/
+
+# Generated Lambda deployment artifacts
+backend/dist/

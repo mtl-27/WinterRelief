@@ -5,6 +5,7 @@ import binascii
 import json
 import logging
 import os
+import re
 from datetime import datetime, timezone
 from decimal import Decimal
 
@@ -20,6 +21,37 @@ MAX_ID_LENGTH = 128
 
 class InvalidRequest(ValueError):
     """Raised when a request does not match the claim schema."""
+
+
+class MissingClaims(Exception):
+    pass
+
+
+class Forbidden(Exception):
+    pass
+
+
+def _authenticated_volunteer_id(event):
+    try:
+        claims = event["requestContext"]["authorizer"]["jwt"]["claims"]
+    except (KeyError, TypeError):
+        raise MissingClaims
+    if not isinstance(claims, dict) or not isinstance(claims.get("sub"), str) or not claims["sub"].strip():
+        raise MissingClaims
+    groups = claims.get("cognito:groups", [])
+    if isinstance(groups, str):
+        try:
+            groups = json.loads(groups)
+        except (TypeError, ValueError):
+            groups = [groups]
+    if not isinstance(groups, list) or not all(isinstance(group, str) for group in groups):
+        raise Forbidden
+    role_tokens = set()
+    for group in groups:
+        role_tokens.update(re.findall(r"[A-Za-z]+", group))
+    if "Volunteers" not in role_tokens:
+        raise Forbidden
+    return claims["sub"].strip()
 
 
 def _json_default(value):
@@ -88,9 +120,10 @@ def _reject_json_constant(value):
 
 
 def _validate(payload):
-    required_fields = {"bundleId", "volunteerId"}
+    required_fields = {"bundleId"}
+    allowed_fields = required_fields | {"volunteerId"}  # Legacy field is ignored.
     missing_fields = required_fields - set(payload)
-    unexpected_fields = set(payload) - required_fields
+    unexpected_fields = set(payload) - allowed_fields
     if missing_fields:
         raise InvalidRequest("Missing required field(s): " + ", ".join(sorted(missing_fields)))
     if unexpected_fields:
@@ -104,6 +137,7 @@ def _validate(payload):
             raise InvalidRequest(field + " must be no longer than 128 characters.")
         if any(ord(character) < 32 for character in value):
             raise InvalidRequest(field + " must not contain control characters.")
+    # Body volunteerId is accepted for backwards compatibility, but is never validated or used.
 
 
 def _is_conditional_check_failure(exc):
@@ -120,6 +154,7 @@ def lambda_handler(event, context):
         return _response(200, {"message": "CORS preflight successful."})
 
     try:
+        volunteer_id = _authenticated_volunteer_id(event)
         payload = _parse_body(event)
         _validate(payload)
 
@@ -143,7 +178,7 @@ def lambda_handler(event, context):
                 ExpressionAttributeValues={
                     ":available": "AVAILABLE",
                     ":claimed": "CLAIMED",
-                    ":volunteer_id": payload["volunteerId"].strip(),
+                    ":volunteer_id": volunteer_id,
                     ":updated_at": now,
                 },
                 ReturnValues="ALL_NEW",
@@ -160,8 +195,12 @@ def lambda_handler(event, context):
             return _response(409, {"error": "Bundle is not available to claim"})
 
         bundle = result.get("Attributes", {})
-        logger.info("Volunteer %s claimed bundle %s", payload["volunteerId"], payload["bundleId"])
+        logger.info("Volunteer %s claimed bundle %s", volunteer_id, payload["bundleId"])
         return _response(200, {"message": "Bundle claimed successfully.", "bundle": bundle})
+    except MissingClaims:
+        return _response(401, {"error": "Authentication required"})
+    except Forbidden:
+        return _response(403, {"error": "Volunteer access required"})
     except InvalidRequest as exc:
         logger.info("Rejected claim bundle request: %s", exc)
         return _response(400, {"error": "Invalid request", "details": str(exc)})

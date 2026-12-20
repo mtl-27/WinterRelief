@@ -5,6 +5,7 @@ import binascii
 import json
 import logging
 import os
+import re
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -22,6 +23,37 @@ _CATEGORIES = {"Blankets", "Jackets", "Warm Clothes"}
 
 class InvalidRequest(ValueError):
     """Raised when a client request does not match the create schema."""
+
+
+class MissingClaims(Exception):
+    """Raised when API Gateway did not provide verified JWT claims."""
+
+
+class Forbidden(Exception):
+    """Raised when the authenticated user lacks the required application role."""
+
+
+def _authenticated_center_id(event):
+    try:
+        claims = event["requestContext"]["authorizer"]["jwt"]["claims"]
+    except (KeyError, TypeError):
+        raise MissingClaims
+    if not isinstance(claims, dict) or not isinstance(claims.get("sub"), str) or not claims["sub"].strip():
+        raise MissingClaims
+    groups = claims.get("cognito:groups", [])
+    if isinstance(groups, str):
+        try:
+            groups = json.loads(groups)
+        except (TypeError, ValueError):
+            groups = [groups]
+    if not isinstance(groups, list) or not all(isinstance(group, str) for group in groups):
+        raise Forbidden
+    role_tokens = set()
+    for group in groups:
+        role_tokens.update(re.findall(r"[A-Za-z]+", group))
+    if "DonationCenters" not in role_tokens:
+        raise Forbidden
+    return claims["sub"].strip()
 
 
 def _response(status_code, payload):
@@ -95,16 +127,14 @@ def _validate_finite_dynamodb_value(value, path):
 
 
 def _validate(payload):
-    expected_fields = {"centerId", "items", "quantity", "location"}
-    unexpected_fields = set(payload) - expected_fields
+    expected_fields = {"items", "quantity", "location"}
+    allowed_fields = expected_fields | {"centerId"}  # Legacy field is ignored; identity comes from JWT.
+    unexpected_fields = set(payload) - allowed_fields
     if unexpected_fields:
         raise InvalidRequest("Unexpected request field(s): " + ", ".join(sorted(unexpected_fields)))
     missing_fields = expected_fields - set(payload)
     if missing_fields:
         raise InvalidRequest("Missing required field(s): " + ", ".join(sorted(missing_fields)))
-
-    center_id = payload["centerId"]
-    _check_string(center_id, "centerId", maximum=80)
 
     quantity = payload["quantity"]
     if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity <= 0 or quantity > 5000:
@@ -132,7 +162,8 @@ def _validate(payload):
         if not isinstance(instructions, str) or len(instructions) > 300:
             raise InvalidRequest("location.instructions must be a string no longer than 300 characters.")
 
-    _validate_finite_dynamodb_value(payload, "request")
+    safe_payload = {key: value for key, value in payload.items() if key != "centerId"}
+    _validate_finite_dynamodb_value(safe_payload, "request")
 
 
 def lambda_handler(event, context):
@@ -141,6 +172,7 @@ def lambda_handler(event, context):
         return _response(200, {"message": "CORS preflight successful."})
 
     try:
+        center_id = _authenticated_center_id(event)
         payload = _parse_body(event)
         _validate(payload)
 
@@ -151,7 +183,7 @@ def lambda_handler(event, context):
         now = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
         bundle = {
             "bundleId": str(uuid4()),
-            "centerId": payload["centerId"].strip(),
+            "centerId": center_id,
             "items": payload["items"],
             "quantity": payload["quantity"],
             "location": payload["location"],
@@ -166,6 +198,10 @@ def lambda_handler(event, context):
 
         logger.info("Created bundle %s", bundle["bundleId"])
         return _response(201, {"message": "Bundle created successfully.", "bundle": bundle})
+    except MissingClaims:
+        return _response(401, {"error": "Authentication required"})
+    except Forbidden:
+        return _response(403, {"error": "Donation centre access required"})
     except InvalidRequest as exc:
         logger.info("Rejected create bundle request: %s", exc)
         return _response(400, {"error": "Invalid request", "details": str(exc)})

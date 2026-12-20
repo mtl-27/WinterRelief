@@ -14,6 +14,17 @@
 .button-small { min-height:40px; padding:10px 15px; gap:7px; font-size:12px; }
 .button-outline { background:transparent; color:var(--navy); }
 .button-outline:hover { color:white; }
+.auth-page { min-height:100vh; display:grid; place-items:center; padding:32px 20px; background:var(--ice-wash); }
+.auth-card { width:min(100%,440px); padding:42px; border:1px solid var(--line); border-radius:10px; background:white; box-shadow:0 18px 55px rgba(30,49,86,.1); display:flex; flex-direction:column; gap:16px; }
+.auth-card h1 { font-size:34px; margin:12px 0 0; }
+.auth-card p { color:#687994; line-height:1.7; margin:0; }
+.auth-card form { display:grid; gap:13px; }
+.auth-card input { width:100%; min-height:48px; padding:12px 14px; border:1px solid #dce4ef; border-radius:5px; color:var(--navy); background:#fff; font:inherit; }
+.auth-card input:focus { outline:2px solid #8ca4c5; outline-offset:1px; }
+.auth-card .button { width:100%; cursor:pointer; }
+.auth-card .button-outline { border-color:#cbd6e5; }
+.auth-switch,.auth-card>a { border:0; background:none; color:var(--blue); text-align:center; text-decoration:underline; cursor:pointer; padding:8px; }
+.auth-error { padding:12px; border-radius:5px; color:#8a2d2d; background:#fff0ef; font-size:13px; }
 .menu-toggle { display:none; border:0; background:none; color:var(--navy); }
 .hero { min-height:556px; position:relative; display:grid; grid-template-columns:1.02fr .98fr; align-items:center; gap:35px; padding-top:26px; padding-bottom:55px; }
 .hero-copy { padding:10px 0 5px 5px; }

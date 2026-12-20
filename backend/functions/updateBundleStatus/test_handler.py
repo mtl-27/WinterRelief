@@ -30,7 +30,7 @@ class UpdateBundleStatusTests(unittest.TestCase):
         }
         self.event = {
             "version": "2.0",
-            "requestContext": {"http": {"method": "POST"}},
+            "requestContext": {"http": {"method": "PATCH"}, "authorizer": {"jwt": {"claims": {"sub": "cognito-volunteer-456", "cognito:groups": ["Volunteers"]}}}},
             "body": json.dumps(self.payload),
         }
         self.table = MagicMock()
@@ -38,7 +38,7 @@ class UpdateBundleStatusTests(unittest.TestCase):
             "Attributes": {
                 "bundleId": "bundle-123",
                 "status": "PICKED_UP",
-                "claimedBy": "volunteer-456",
+                "claimedBy": "cognito-volunteer-456",
                 "updatedAt": "2026-12-18T00:00:00.000Z",
             }
         }
@@ -53,12 +53,15 @@ class UpdateBundleStatusTests(unittest.TestCase):
         self.addCleanup(self.env_patch.stop)
 
     def _invoke(self, event=None):
-        return handler.lambda_handler(self.event if event is None else event, None)
+        selected = self.event if event is None else event
+        if isinstance(selected, dict) and "requestContext" not in selected:
+            selected = dict(selected, requestContext=self.event["requestContext"])
+        return handler.lambda_handler(selected, None)
 
     def _conditional_failure(self):
         self.table.update_item.side_effect = FakeClientError("ConditionalCheckFailedException")
 
-    def _existing_bundle(self, status="CLAIMED", claimed_by="volunteer-456"):
+    def _existing_bundle(self, status="CLAIMED", claimed_by="cognito-volunteer-456"):
         self.table.get_item.return_value = {
             "Item": {"bundleId": "bundle-123", "status": status, "claimedBy": claimed_by}
         }
@@ -71,7 +74,7 @@ class UpdateBundleStatusTests(unittest.TestCase):
         values = self.table.update_item.call_args.kwargs["ExpressionAttributeValues"]
         self.assertEqual(values[":expected_status"], "CLAIMED")
         self.assertEqual(values[":new_status"], "PICKED_UP")
-        self.assertEqual(values[":volunteer_id"], "volunteer-456")
+        self.assertEqual(values[":volunteer_id"], "cognito-volunteer-456")
         self.assertTrue(values[":updated_at"].endswith("Z"))
 
     def test_successful_picked_up_to_delivered_transition(self):
@@ -98,10 +101,10 @@ class UpdateBundleStatusTests(unittest.TestCase):
         self.assertEqual(response["statusCode"], 400)
         self.table.update_item.assert_not_called()
 
-    def test_missing_volunteer_id_returns_400(self):
+    def test_volunteer_id_is_not_required(self):
         payload = {"bundleId": "bundle-123", "status": "PICKED_UP"}
         response = self._invoke({"body": json.dumps(payload)})
-        self.assertEqual(response["statusCode"], 400)
+        self.assertEqual(response["statusCode"], 200)
 
     def test_invalid_status_returns_400(self):
         payload = dict(self.payload, status="CLAIMED")
@@ -125,6 +128,24 @@ class UpdateBundleStatusTests(unittest.TestCase):
         self.table.get_item.assert_called_once_with(
             Key={"bundleId": "bundle-123"}, ConsistentRead=True
         )
+
+    def test_missing_claims_returns_401(self):
+        response = handler.lambda_handler({"requestContext": {"http": {"method": "PATCH"}}, "body": json.dumps(self.payload)}, None)
+        self.assertEqual(response["statusCode"], 401)
+        self.table.update_item.assert_not_called()
+
+    def test_donation_centers_user_is_rejected(self):
+        event = dict(self.event)
+        event["requestContext"] = {"http": {"method": "PATCH"}, "authorizer": {"jwt": {"claims": {"sub": "center-1", "cognito:groups": ["DonationCenters"]}}}}
+        response = self._invoke(event)
+        self.assertEqual(response["statusCode"], 403)
+        self.table.update_item.assert_not_called()
+
+    def test_forged_volunteer_id_is_ignored(self):
+        payload = dict(self.payload, volunteerId="forged-user")
+        self._invoke({"body": json.dumps(payload)})
+        values = self.table.update_item.call_args.kwargs["ExpressionAttributeValues"]
+        self.assertEqual(values[":volunteer_id"], "cognito-volunteer-456")
 
     def test_volunteer_ownership_mismatch_returns_403(self):
         self._conditional_failure()
@@ -175,8 +196,24 @@ class UpdateBundleStatusTests(unittest.TestCase):
         event = {"version": "2.0", "requestContext": {"http": {"method": "OPTIONS"}}}
         response = self._invoke(event)
         self.assertEqual(response["statusCode"], 200)
-        self.assertEqual(response["headers"]["Access-Control-Allow-Methods"], "POST, OPTIONS")
+        self.assertEqual(response["headers"]["Access-Control-Allow-Methods"], "PATCH, OPTIONS")
         self.table.update_item.assert_not_called()
+
+    def test_bracketed_provider_group_is_allowed(self):
+        event = dict(self.event)
+        event["requestContext"] = {"http": {"method": "PATCH"}, "authorizer": {"jwt": {"claims": {"sub": "cognito-volunteer-456", "cognito:groups": ["[ap-south-1_kSIWZEQGz_Google Volunteers]"]}}}}
+        self.assertEqual(self._invoke(event)["statusCode"], 200)
+
+    def test_google_only_group_is_forbidden(self):
+        event = dict(self.event)
+        event["requestContext"] = {"http": {"method": "PATCH"}, "authorizer": {"jwt": {"claims": {"sub": "u-1", "cognito:groups": ["[ap-south-1_kSIWZEQGz_Google]"]}}}}
+        self.assertEqual(self._invoke(event)["statusCode"], 403)
+
+    def test_post_method_is_rejected(self):
+        event = dict(self.event)
+        event["requestContext"] = dict(event["requestContext"], http={"method": "POST"})
+        response = self._invoke(event)
+        self.assertEqual(response["statusCode"], 405)
 
 
 if __name__ == "__main__":
